@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="nb"><head><meta charset="utf-8"><title>Følg med</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Følg med"><meta property="og:description" content="Bongen, løp for løp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23201e1d'/%3E%3Cpath d='M8 17l6 6L25 9' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light}body{margin:0;background:#f3f2f2;color:#201e1d;font-family:Archivo,Arial,sans-serif;overflow-x:clip}
+#side{max-width:1560px;margin:auto;padding:14px 20px 40px}.topp{display:flex;align-items:baseline;gap:14px;border-bottom:2px solid currentColor;padding-bottom:9px;margin-bottom:12px}
+.topp b{font-size:28px;font-weight:900;line-height:1}.topp span{font-size:16px;font-weight:700}.tom{font-weight:700;font-size:17px;padding:40px 0;text-align:center}
+@media(max-width:759px){body{background:#f2ecdd;color:#21281f;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}#side{padding:0 12px 30px}.topp{margin:0 -12px 12px;padding:12px 14px;border:0;border-bottom:3px double #a5823d;background:#101512;color:#ece5d3}.topp b{font-size:22px;color:#d4a648}.topp span{font-size:14px}}
+</style><style id="fmcss"></style></head><body><main id="side"></main>
+<script>
+(function () {
+"use strict";
+var TR = {};
+const FM_GRUPPER = { V75: [7, 6, 5], V85: [8, 7, 6, 5], V86: [8, 7, 6], V65: [6, 5], V64: [6, 5, 4], V5: [5], V5A: [5], V4: [4], DD: [2] };
+const FM_TEGN = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+const FM_MAKS = 60000;
+
+function fmEsc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";"); }
+function fmTall(x) { return String(Math.round(x || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); }
+function fmKr(x) { return fmTall(x < 1000 ? x : x < 1e4 ? Math.round(x / 10) * 10 : Math.round(x / 100) * 100) + "\u00a0kr"; }
+function fmPos(x) { const n = Number(x); return n > 0 && isFinite(n) ? n : 0; }
+TR.fmGrupper = function (spill, kun) {
+  const g = FM_GRUPPER[String(spill || "").replace(/X2*$/, "")] || [];
+  return kun ? g.slice(0, 1) : g;
+};
+
+
+TR.fmPakk = function (valg, rader, faktorer) {
+  const n = valg.reduce((a, l) => a * l.length, 1);
+  if (!rader.length || rader.length > FM_MAKS) return null;
+  const par = rader.map((r, j) => [valg.reduce((a, l, i) => a * l.length + l.indexOf(r[i]), 0), faktorer && faktorer[j] > 1 ? faktorer[j] : 1]);
+  par.sort((a, b) => a[0] - b[0]);
+  const ut = { rekker: par.length, sett: "", fak: par.some(p => p[1] > 1) ? par.map(p => p[1]).join(",") : "" };
+  if (par.length === n) return ut;
+  let forrige = -1;
+  ut.sett = "d" + par.map(p => { const d = p[0] - forrige; forrige = p[0]; return d.toString(36); }).join(",");
+  if (n / 6 < ut.sett.length) {
+    const bit = new Array(Math.ceil(n / 6)).fill(0);
+    par.forEach(p => { bit[Math.floor(p[0] / 6)] |= 1 << (p[0] % 6); });
+    ut.sett = "b" + bit.map(x => FM_TEGN[x]).join("");
+  }
+  return ut;
+};
+function fmNumre(bong, n) {
+  const s = String(bong.sett || ""), ut = [];
+  if (!s) { for (let i = 0; i < n && i < FM_MAKS; i++) ut.push(i); return ut; }
+  if (s[0] === "d") { let k = -1; s.slice(1).split(",").forEach(d => { k += parseInt(d, 36); if (k >= 0 && k < n) ut.push(k); }); return ut; }
+  for (let i = 1; i < s.length; i++) { const x = FM_TEGN.indexOf(s[i]); for (let b = 0; b < 6; b++) if (x & (1 << b)) ut.push((i - 1) * 6 + b); }
+  return ut.filter(k => k < n);
+}
+
+
+TR.fmFlett = function (bong, delt) {
+  ((delt && delt.lop) || []).forEach(d => {
+    const l = bong.lop.find(x => x.rap === d.rap && x.nr === d.nr);
+    if (!l || !(d.egen || []).length) return;
+    l.egen = d.egen.slice();
+    d.egen.forEach(k => {
+      if (k === "l") l.kom.lop = d.kom.lop;
+      else if (k === "a") l.anb = d.anb;
+      else if (d.kom.h[k.slice(2)]) l.kom.h[k.slice(2)] = d.kom.h[k.slice(2)]; else delete l.kom.h[k.slice(2)];
+    });
+  });
+  return bong;
+};
+
+TR.fmModell = function (bong, live) {
+  const L = live || {}, lop = bong.lop || [], N = lop.length;
+  const res = lop.map((l, i) => (L.s || {})[i] || {}), pct = lop.map((l, i) => {
+    const ut = {}, ny = (L.pct || {})[i];
+    (l.alle || []).forEach(h => { ut[h[0]] = fmPos(ny ? ny[h[0]] : h[3]); });
+    return ut;
+  });
+  const har = lop.every((l, i) => (l.valg || []).some(nr => pct[i][res[i][nr] || nr] > 0));
+  const pott = fmPos(L.pott) || fmPos(bong.pott), solgte = fmPos(L.solgte) || fmPos(bong.solgte), mult = fmPos(bong.mult) || 1, enh = fmPos(bong.enh) || 1;
+  const n = lop.reduce((a, l) => a * (l.valg || []).length, 1), fak = String(bong.fak || "").split(",");
+  const rader = N ? fmNumre(bong, n).map((k, j) => {
+    const h = new Array(N);
+    let P = 1;
+    for (let i = N - 1; i >= 0; i--) {
+      const v = lop[i].valg, nr = v[k % v.length];
+      k = Math.floor(k / v.length);
+      h[i] = Number(res[i][nr] || nr);
+      P *= Math.max(pct[i][h[i]] || 0, 0.05) / 100;
+    }
+    const f = bong.fak ? Number(fak[j]) || 1 : 1;
+    return { h, f, x: har && pott && solgte ? Math.min(pott, pott / (solgte * P)) * mult * enh : 0 };
+  }) : [];
+  const gr = TR.fmGrupper(bong.spill, bong.kun);
+  return { bong, live: L, lop, N, res, rader, enh, gr, min: gr.length ? gr[gr.length - 1] : N, multi: lop.some(l => l.bane) };
+};
+TR.fmVinnere = function (mod, st, i) {
+  const v = (mod.live.v || {})[i], egen = st && st.valgt ? st.valgt[i] : 0;
+  return v && v.length ? v.map(Number) : egen ? [Number(egen)] : null;
+};
+
+TR.fmLever = function (mod, st, t) {
+  const W = mod.lop.map((l, i) => i === t ? null : TR.fmVinnere(mod, st, i)), tot = {}, c = {}, p = {};
+  mod.rader.forEach(r => {
+    let g = mod.N;
+    for (let i = 0; i < mod.N; i++) if (W[i] && W[i].indexOf(r.h[i]) < 0) g--;
+    const nr = t < 0 ? 0 : r.h[t];
+    tot[g] = (tot[g] || 0) + r.f;
+    if (!c[nr]) c[nr] = {};
+    c[nr][g] = (c[nr][g] || 0) + r.f;
+    if (g === mod.N && r.x) {
+      const kr = r.x * r.f, y = p[nr] || (p[nr] = [kr, kr]);
+      y[0] = Math.min(y[0], kr); y[1] = Math.max(y[1], kr);
+    }
+  });
+  const m = Math.max.apply(null, [0].concat(Object.keys(tot).map(Number)));
+  const hvis = nr => {
+    for (let g = m; g >= 0; g--) {
+      const a = ((c[nr] || {})[g] || 0) + (tot[g + 1] || 0) - ((c[nr] || {})[g + 1] || 0);
+      if (a > 0) return { g, a, p: g === mod.N ? p[nr] || null : null };
+    }
+    return { g: 0, a: 0, p: null };
+  };
+  return { tot, m, hvis, alle: mod.rader.reduce((a, r) => a + r.f, 0) };
+};
+TR.fmNeste = function (mod, st) {
+  for (let i = 0; i < mod.N; i++) if (!TR.fmVinnere(mod, st, i)) return i;
+  return Math.max(0, mod.N - 1);
+};
+TR.fmUtbetalt = function (mod, st) {
+  const u = mod.live.u;
+  if (!u || !mod.lop.every((l, i) => ((mod.live.v || {})[i] || []).length)) return null;
+  const x = TR.fmLever(mod, null, -1);
+  return mod.gr.reduce((a, g) => a + (x.tot[g] || 0) * fmPos(u[g]) * mod.enh, 0);
+};
+TR.fmStart = function (mod) { return { fane: TR.fmNeste(mod, null), kom: 1, anb: 1, valgt: {} }; };
+TR.fmKlikk = function (mod, st, hva, i, rediger) {
+  if (hva === "fane") { st.fane = Number(i); return true; }
+  if (hva === "vis") { st[i] = st[i] ? 0 : 1; return true; }
+  if (hva === "vant") {
+    const t = st.fane;
+    if (((mod.live.v || {})[t] || []).length) return false;
+    if (st.valgt[t] === Number(i)) delete st.valgt[t];
+    else { st.valgt[t] = Number(i); if (t < mod.N - 1) st.fane = t + 1; }
+    return true;
+  }
+  if (rediger && hva === "anbbort") { mod.lop[st.fane].anb.splice(Number(i), 1); return true; }
+  return false;
+};
+
+function fmNavn(l, nr) { const h = (l.alle || []).find(x => Number(x[0]) === Number(nr)); return h ? h[0] + " " + h[1] : String(nr); }
+function fmSpenn(p) { return !p ? "" : fmKr(p[0]) === fmKr(p[1]) ? fmKr(p[0]) : fmKr(p[0]) + " – " + fmKr(p[1]); }
+function fmKomHest(mod, st, t, nr, rediger) {
+  const tekst = (((mod.lop[t].kom || {}).h || {})[nr]) || "";
+  if (!st.kom) return "";
+  return rediger ? '<textarea class="km" rows="1" data-fm-kom="h|' + t + "|" + nr + '" placeholder="Kommentar" aria-label="Kommentar til ' + fmEsc(fmNavn(mod.lop[t], nr)) + '">'
+    + fmEsc(tekst) + "</textarea>" : tekst ? '<p class="km">' + fmEsc(tekst) + "</p>" : "";
+}
+function fmLopet(mod, st, t, rediger) {
+  const l = mod.lop[t], k = l.kom || {}, sc = (k.sc || []).filter(x => (x.nrs || []).length || x.t);
+  if (!st.kom || (!rediger && !k.lop && !k.tet && !sc.length)) return "";
+  return '<section class="b1"><h3>Løpet</h3>' + (rediger ? '<textarea class="km" rows="2" data-fm-kom="l|' + t + '" placeholder="Kommentar til løpet" aria-label="Kommentar til løpet">'
+    + fmEsc(k.lop) + "</textarea>" : k.lop ? "<p>" + fmEsc(k.lop) + "</p>" : "") + (k.tet ? "<p>" + fmEsc(k.tet) + "</p>" : "")
+    + sc.map(x => '<div class="sc"><b>' + (x.p == null || x.p === "" ? "" : fmEsc(x.p) + "\u00a0%") + "</b><p>" + ((x.nrs || []).length ? "<strong>"
+      + fmEsc(x.nrs.map(n => fmNavn(l, n)).join(" eller ")) + " i tet</strong> " : "") + fmEsc(x.t) + "</p></div>").join("") + "</section>";
+}
+function fmAnbefalt(mod, st, t, rediger) {
+  const l = mod.lop[t], a = l.anb || [];
+  if (!st.anb || (!rediger && !a.length)) return "";
+  const hester = h => (Array.isArray(h[0]) ? h.map(d => d.map(n => fmNavn(l, n)).join(" / ")).join(" – ") : h.map(n => fmNavn(l, n)).join(", "));
+  return '<section class="b1"><h3>Anbefalte spill</h3>' + a.map((x, i) => '<div class="an"><b>' + fmEsc(x.type) + "</b><span>" + fmEsc(hester(x.hester || [])) + "</span><strong>"
+    + (fmPos(x.kr) ? fmTall(x.kr) + "\u00a0kr" : "") + "</strong>" + (rediger ? '<button type="button" data-fm="anbbort" data-i="' + i + '" aria-label="Fjern">×</button>' : "") + "</div>").join("")
+    + (rediger ? '<div class="ny"><select data-fm-ny="type" aria-label="Type"><option>Vinner</option><option>Plass</option></select><select data-fm-ny="hest" aria-label="Hest">'
+      + l.alle.slice().sort((x, y) => x[0] - y[0]).map(h => '<option value="' + h[0] + '">' + h[0] + " " + fmEsc(h[1]) + "</option>").join("")
+      + '</select><input data-fm-ny="kr" type="text" inputmode="numeric" placeholder="kr" aria-label="Innsats"><button type="button" data-fm="anbny" data-i="' + t + '">Legg til</button></div>' : "") + "</section>";
+}
+
+TR.fmHtml = function (mod, st, rediger) {
+  const t = Math.min(st.fane, mod.N - 1), l = mod.lop[t], V = i => TR.fmVinnere(mod, st, i), off = i => ((mod.live.v || {})[i] || []).length > 0;
+  if (!l) return "";
+  const x = TR.fmLever(mod, st, t), na = TR.fmLever(mod, st, -1), v = V(t), spiller = nr => mod.rader.some(r => r.h[t] === nr);
+  const strok = Object.keys(mod.res[t]).map(Number), rekke = l.valg.map(nr => Number(mod.res[t][nr] || nr));
+  const rad = l.alle.filter(h => strok.indexOf(Number(h[0])) < 0).map(h => ({ nr: Number(h[0]), navn: h[1], kusk: h[2], u: x.hvis(Number(h[0])) }));
+  const plass = nr => { const i = rekke.indexOf(nr); return i < 0 ? 99 : i; };
+  rad.sort((a, b) => b.u.g - a.u.g || plass(a.nr) - plass(b.nr) || b.u.a - a.u.a || a.nr - b.nr);
+  const ma = x.m >= mod.min ? rad.filter(h => h.u.g === x.m && spiller(h.nr)) : [], rest = rad.filter(h => ma.indexOf(h) < 0), sum = x.tot[x.m] || 0;
+  const kl = nr => v ? (v.indexOf(nr) >= 0 ? (off(t) ? " vant" : " vant tenkt") : " tapt") : "";
+  const knapp = (nr, inni) => (off(t) ? '<div class="kn' + kl(nr) + '">' : '<button type="button" class="kn' + kl(nr) + '" data-fm="vant" data-i="' + nr + '" aria-pressed="' + (!!v && v.indexOf(nr) >= 0) + '">')
+    + inni + (off(t) ? "</div>" : "</button>");
+  const reserve = nr => { const s = strok.filter(k => Number(mod.res[t][k]) === nr); return s.length ? "for " + s.map(k => fmNavn(l, k)).join(", ") : ""; };
+  const inne = i => { const w = V(i); return w && w.some(nr => mod.rader.some(r => r.h[i] === nr)); };
+  const utb = TR.fmUtbetalt(mod, st), ferdig = mod.lop.every((q, i) => V(i)), vis = na.m >= mod.min;
+  return '<div class="fo"><nav class="ff" aria-label="Løpene">' + mod.lop.map((q, i) => '<button type="button" data-fm="fane" data-i="' + i + '" class="' + (i === t ? "paa " : "") + (off(i) ? (inne(i) ? "inne" : "ute") : "")
+    + '" aria-pressed="' + (i === t) + '"><b>' + fmEsc(q.nr) + "</b>" + (mod.multi ? "<em>" + fmEsc(q.bane) + "</em>" : "") + "<small>" + (off(i) ? (inne(i) ? "✓ " : "✗ ") + V(i).join("/") : V(i) ? V(i)[0] + "?" : fmEsc(q.tid)) + "</small></button>").join("") + "</nav>"
+    + '<div class="ft"><div class="fv"><div class="fh"><h2>' + (mod.multi && l.bane ? fmEsc(l.bane) + " løp " : "Løp ") + fmEsc(l.nr) + " <small>" + fmEsc([l.tid, l.info].filter(Boolean).join(" · ")) + "</small></h2>"
+    + (rediger ? '<div class="br">' + [["kom", "Kommentarer"], ["anb", "Anbefalte spill"]].map(k => '<button type="button" class="' + (st[k[0]] ? "paa" : "") + '" data-fm="vis" data-i="' + k[0] + '" aria-pressed="' + !!st[k[0]] + '">' + k[1] + "</button>").join("") + "</div>" : "") + "</div>"
+    + '<p class="fq"><b>' + na.m + "</b> " + (ferdig ? "rette" : "rette mulig") + '<b class="to">' + (utb != null ? fmTall(utb) + "\u00a0kr</b> utbetalt" : fmTall(vis ? na.tot[na.m] : 0) + "</b> av " + fmTall(na.alle) + " rekker" + (ferdig ? "" : " igjen")) + "</p>"
+    + (ma.length ? '<div class="fm">' + ma.map(h => '<div class="mk">' + knapp(h.nr, "<i>" + h.nr + "</i><b>" + fmEsc(h.navn) + "</b><span>" + fmEsc(reserve(h.nr) || h.kusk || "") + '</span><s><u style="width:' + (sum ? Math.round(100 * h.u.a / sum) : 0)
+      + '%"></u></s><em>' + fmTall(h.u.a) + " av " + fmTall(sum) + " rekker</em><strong>" + fmSpenn(h.u.p) + "</strong>") + fmKomHest(mod, st, t, h.nr, rediger) + "</div>").join("") + "</div>" : "")
+    + '<div class="bb">' + fmLopet(mod, st, t, rediger) + fmAnbefalt(mod, st, t, rediger) + "</div>"
+    + '<div class="fr' + (st.kom ? " mk2" : "") + '">' + rest.map(h => "<div>" + knapp(h.nr, "<i>" + h.nr + "</i><b>" + fmEsc(h.navn) + "</b><span>" + (h.u.g >= mod.min ? h.u.g + " rette igjen" : "Ute") + "</span>") + fmKomHest(mod, st, t, h.nr, rediger) + "</div>").join("") + "</div></div>"
+    + '<aside class="fk"><div class="fs"><div><b>' + na.m + "</b><span>" + (ferdig ? "rette" : "rette mulig") + "</span></div><div>" + (utb != null ? "<b>" + fmTall(utb) + "\u00a0kr</b><span>utbetalt</span>"
+      : "<b>" + fmTall(vis ? na.tot[na.m] : 0) + "</b><span>av " + fmTall(na.alle) + (ferdig ? " rekker" : " rekker igjen") + "</span>") + "</div></div>"
+    + mod.lop.map((q, i) => { const w = V(i), her = q.valg.map(nr => Number(mod.res[i][nr] || nr)).filter((n, j, a) => a.indexOf(n) === j);
+      return '<div class="f1' + (i === t ? " naa" : "") + '"><b>' + fmEsc(q.nr) + "</b><p>" + Object.keys(mod.res[i]).map(n => '<span class="str">' + n + "</span>").join("")
+        + her.map(n => '<span class="' + (!w ? "" : w.indexOf(n) >= 0 ? (off(i) ? "v" : "q") : "t") + '">' + n + "</span>").join("") + (w || []).filter(n => her.indexOf(n) < 0).map(n => '<span class="' + (off(i) ? "m" : "q") + '">' + n + "</span>").join("") + "</p></div>"; }).join("")
+    + (mod.live.kl ? '<p class="kl">Oppdatert ' + fmEsc(mod.live.kl) + "</p>" : "") + "</aside></div></div>";
+};
+
+
+TR.fmCss = function () {
+  const smal = ".fo{--fk:#faf6ea;--fi:#21281f;--fi2:#4c5344;--fl:#cbc2a8;--fb:#ddd5bd;--fp:#101512;--fpt:#d4a648;--fr:#2e5c43;font-family:-apple-system,'Segoe UI',Roboto,sans-serif}"
+    + ".ft{grid-template-columns:minmax(0,1fr);gap:14px}.fh h2{font-size:26px}.ff button,.mk,.fr>div,.fk,.f1 span,.b1,.br button,.ny>*,.b1 textarea.km{border-radius:9px}.mk,.fr>div{overflow:hidden}"
+    + ".fk{border-top-width:3px}.br button{min-height:40px}.ny{grid-template-columns:1fr 1.6fr}.ny>*{height:42px;font-size:16px}textarea.km{font-size:16px}.fm .kn{min-height:104px}.fk .fs{display:none}.fo .fq{display:block}";
+  return ".fo{--fk:#fff;--fi:#201e1d;--fi2:#55514f;--fl:rgba(32,30,29,.3);--fb:#e4e1de;--fp:#201e1d;--fpt:#fff;--fr:#ec3013;color:var(--fi);font:14px/1.35 Archivo,Arial,sans-serif;font-variant-numeric:tabular-nums}"
+    + ".fo *{box-sizing:border-box;min-width:0}.fo button,.fo select,.fo input{font-family:inherit;color:inherit;border-radius:0;margin:0}.fo button{cursor:pointer}.fo :focus-visible{outline:2px solid var(--fr);outline-offset:1px}"
+    + ".ff{display:flex;gap:4px;margin-bottom:12px}.ff button{flex:1;min-height:56px;display:grid;place-content:center;gap:2px;text-align:center;border:1px solid var(--fl);background:var(--fk);padding:4px 2px}.ff b{font-size:20px;font-weight:900;line-height:1}.ff small{font-size:12.5px;font-weight:700;white-space:nowrap}.ff em{font-style:normal;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ff .inne small{color:#12652f}.ff .ute small{color:#ae1800}.ff .paa{background:var(--fp);color:var(--fpt);border-color:var(--fp)}.ff .paa small{color:inherit}"
+    + ".ft{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}.fh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 20px}.fh h2{margin:0 0 10px;font-size:30px;font-weight:900;line-height:1.1}.fh small{font-size:17px;font-weight:700;color:var(--fi2)}"
+    + ".br{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}.br button{border:1px solid var(--fl);background:none;padding:7px 13px;font-weight:700;font-size:14px;line-height:1.1}.br .paa{background:var(--fp);color:var(--fpt);border-color:var(--fp)}"
+    + ".kn{width:100%;border:0;text-align:left;font-size:inherit;line-height:inherit;display:grid;padding:0}.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px}.mk{border:1px solid var(--fl);background:var(--fk);display:flex;flex-direction:column}.fm .kn{flex:1;position:relative;align-content:center;grid-template-columns:minmax(0,1fr);background:none;padding:10px 14px 10px 76px;min-height:118px}.fm i{position:absolute;inset:0 auto 0 0;width:62px;font-style:normal;display:grid;place-items:center;background:var(--fp);color:var(--fpt);font-size:32px;font-weight:900}.fm b{font-size:18px;font-weight:800;line-height:1.15}.fm span{font-size:13px;font-weight:600;color:var(--fi2)}.fm s{display:block;height:7px;background:var(--fb);margin:7px 0 4px;text-decoration:none}.fm u{display:block;height:100%;background:var(--fr);text-decoration:none}.fm em{font-style:normal;font-size:13px;font-weight:600}.fm strong{font-size:15px;font-weight:900}"
+    + ".mk:has(.vant),.fr>div:has(.vant){outline:3px solid #1c8a46;outline-offset:-1px}.mk:has(.tenkt),.fr>div:has(.tenkt){outline-style:dashed}.mk:has(.tapt){opacity:.5}"
+    + ".km{font:500 14px/1.4 Archivo,Arial,sans-serif;font-family:inherit;color:var(--fi);margin:0;padding:7px 12px 9px;border:0;border-top:1px solid var(--fl);background:none;width:100%;resize:none;field-sizing:content;border-radius:0;overflow-wrap:break-word;white-space:pre-wrap}textarea.km::placeholder{color:var(--fi2);opacity:.75}"
+    + ".bb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px;margin-top:8px}.bb:empty{display:none}.b1{background:var(--fk);border:1px solid var(--fl);padding:11px 14px 12px}.b1 h3{margin:0 0 6px;font-size:15px;font-weight:800}.b1 p{margin:0 0 6px;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:break-word}.b1 textarea.km{border:1px solid var(--fl);padding:7px 9px;margin-bottom:6px}.sc{display:grid;grid-template-columns:52px 1fr;gap:8px;border-top:1px solid var(--fl);padding:7px 0 1px}.sc>b{font-size:17px;font-weight:900}"
+    + ".an{display:grid;grid-template-columns:70px 1fr auto auto;gap:10px;align-items:center;border-top:1px solid var(--fl);min-height:40px;font-size:14.5px}.an b,.an strong{font-weight:800}.an button{border:0;background:none;font-size:19px;color:var(--fi2);padding:4px 6px}.ny{display:grid;grid-template-columns:auto minmax(0,1fr) 64px auto;gap:6px;border-top:1px solid var(--fl);padding-top:9px}.ny>*{height:36px;border:1px solid var(--fl);background:var(--fk);font-weight:600;font-size:14px;line-height:1;padding:0 8px}.fo .ny button{background:var(--fp);color:var(--fpt);border-color:var(--fp);font-weight:700;padding:0 12px}"
+    + ".fr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:5px;margin-top:8px}.fr.mk2{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}.fr>div{border:1px solid var(--fl);display:flex;flex-direction:column}.fr .kn:only-child{flex:1}.fr .kn{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:40px;background:none;color:var(--fi2);padding:0 9px 0 0}.fr i{align-self:stretch;display:grid;place-items:center;background:var(--fb);font-style:normal;font-weight:800;font-size:15px}.fr b{font-size:13.5px;font-weight:700;line-height:1.15}.fr span{font-size:12px;font-weight:600;white-space:nowrap}"
+    + ".fk{background:var(--fk);padding:12px 16px 8px;border-top:4px solid var(--fr)}.fs{display:grid;grid-template-columns:auto 1fr;gap:20px;margin-bottom:8px}.fs b{display:block;font-size:30px;font-weight:900;line-height:1.05}.fs span{font-size:12.5px;font-weight:700;color:var(--fi2)}.f1{display:grid;grid-template-columns:30px 1fr;align-items:center;border-top:1px solid var(--fl);padding:5px 0;min-height:38px}.f1>b{font-size:17px;font-weight:900}.f1 p{margin:0;display:flex;flex-wrap:wrap;gap:4px}.f1 span{min-width:27px;height:27px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--fb)}.f1 .v{background:#1c8a46;color:#fff}.f1 .t{opacity:.4}.f1 .q{background:none;border:2px dashed #1c8a46}.f1 .str{opacity:.4;text-decoration:line-through}.f1 .m{background:none;border:2px solid #ae1800;color:#ae1800}.naa>b{color:var(--fr)}.fq{display:none;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--fi2)}.fq b{font-size:18px;font-weight:900;color:var(--fi)}.fq .to{margin-left:14px}.kl{margin:0;border-top:1px solid var(--fl);padding:7px 0 2px;font-size:12.5px;font-weight:600;color:var(--fi2)}"
+    + "@media(max-width:1100px){.ft{grid-template-columns:minmax(0,1fr) 236px;gap:14px}.fk{padding:12px 12px 8px}}@media(max-width:759px){" + smal + "}"
+    + ".smal{container-type:inline-size}@container(max-width:759px){.ft{grid-template-columns:minmax(0,1fr);gap:14px}.fk .fs{display:none}.fo .fq{display:block}.fh h2{font-size:25px}.fm .kn{min-height:104px}}";
+};
+
+var side = document.getElementById("side"), mod = null, st = null, sist = "", vent = 0, gen = 0;
+document.getElementById("fmcss").textContent = TR.fmCss();
+function bytes(s) { var b = atob(s.replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function dag(d) { return Number(d.slice(8)) + "." + Number(d.slice(5, 7)) + "."; }
+function tegn() {
+  var b = mod.bong, a = document.activeElement, f = a && a.dataset && a.dataset.fm ? [a.dataset.fm, a.dataset.i] : null;
+  document.title = b.spill + " " + b.bane + " " + dag(b.dato);
+  side.innerHTML = '<div class="topp"><b></b><span></span></div>' + TR.fmHtml(mod, st, 0);
+  side.querySelector(".topp b").textContent = b.spill;
+  side.querySelector(".topp span").textContent = b.bane + " \u00b7 " + dag(b.dato);
+  if (f) { var e = side.querySelector('[data-fm="' + f[0] + '"][data-i="' + f[1] + '"]'); if (e) e.focus({ preventScroll: true }); }
+}
+function borte() { if (!mod) side.innerHTML = '<p class="tom">Denne bongen vises ikke lenger.</p>'; }
+function nytt(d) {
+  var ny = TR.fmModell(d.b, d.l), foer = mod;
+  if (!st) st = TR.fmStart(ny);
+  else if (foer && TR.fmVinnere(ny, null, st.fane) && !TR.fmVinnere(foer, null, st.fane)) st.fane = TR.fmNeste(ny, st);
+  mod = ny; tegn();
+}
+function hent() {
+  clearTimeout(vent);
+  var m = /^#([\w-]{8,24})\.([\w-]{22})$/.exec(location.hash), g = ++gen;
+  if (!m) { borte(); return; }
+  fetch("d/" + m[1] + ".json?" + Date.now(), { cache: "no-store" }).then(function (r) {
+    if (r.status === 404) { if (g === gen) borte(); return null; }
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(function (t) {
+    if (t === null || t === sist || g !== gen) return null;
+    var o = JSON.parse(t);
+    return crypto.subtle.importKey("raw", bytes(m[2]), "AES-GCM", false, ["decrypt"]).then(function (k) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(o.n) }, k, bytes(o.d));
+    }).then(function (b) { if (g === gen) { sist = t; nytt(JSON.parse(new TextDecoder().decode(b))); } }, borte);
+  }).catch(function () { }).then(function () {
+    if (g === gen && !document.hidden && !(mod && mod.live.slutt)) vent = setTimeout(hent, 20000);
+  });
+}
+side.addEventListener("click", function (e) {
+  var k = e.target.closest("[data-fm]");
+  if (k && mod && TR.fmKlikk(mod, st, k.dataset.fm, k.dataset.i, 0)) tegn();
+});
+document.addEventListener("visibilitychange", function () { if (!document.hidden) hent(); });
+window.addEventListener("hashchange", function () { mod = st = null; sist = ""; hent(); });
+hent();
+})();
+</script></body></html>
